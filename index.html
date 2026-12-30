@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>今晚看什么电影？ | 私人选片室</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Serif SC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0A0A0B',
+            charcoal: '#141416',
+            cinemaCard: '#18181B',
+            gold: {
+              DEFAULT: '#D4AF37',
+              light: '#F3DF9B',
+              dim: '#9B7E27',
+              muted: 'rgba(212, 175, 55, 0.14)',
+              border: 'rgba(212, 175, 55, 0.28)',
+            },
+            ivory: '#F5F2EB',
+            ash: '#A1A1AA',
+          },
+          fontFamily: {
+            serif: ['"Noto Serif SC"', 'Georgia', 'serif'],
+            sans: ['"Inter"', 'system-ui', '-apple-system', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 全局暗黑胶片质感 */
+    html, body {
+      background-color: #0A0A0B;
+      color: #F5F2EB;
+      font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 细腻胶片颗粒遮罩 */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.035;
+      background-image: radial-gradient(rgba(255,255,255,0.6) 0.5px, transparent 0.5px);
+      background-size: 4px 4px;
+    }
+
+    /* 胶片齿孔装饰条（仅用于外部海报抓取失败时的极简降级框） */
+    .sprocket-strip {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 8px,
+        rgba(212, 175, 55, 0.22) 8px,
+        rgba(212, 175, 55, 0.22) 18px,
+        transparent 18px,
+        transparent 28px
+      );
+    }
+
+    /* 聚光灯氛围背景 */
+    .spotlight-bg {
+      background:
+        radial-gradient(circle at 50% -10%, rgba(212, 175, 55, 0.14), transparent 52%),
+        radial-gradient(circle at 12% 35%, rgba(212, 175, 55, 0.05), transparent 40%),
+        radial-gradient(circle at 88% 75%, rgba(160, 120, 40, 0.06), transparent 45%),
+        #0A0A0B;
+    }
+
+    /* 流畅入场动画 */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 选中标签光晕 */
+    .option-selected {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(155, 126, 39, 0.12));
+      border-color: rgba(212, 175, 55, 0.85);
+      color: #F3DF9B;
+      box-shadow: 0 0 20px rgba(212, 175, 55, 0.16);
+    }
+
+    /* 金色主按钮 */
+    .btn-gold {
+      background: linear-gradient(135deg, #E2C15A 0%, #C59D2C 100%);
+      color: #0A0A0B;
+      box-shadow: 0 8px 28px rgba(212, 175, 55, 0.24);
+    }
+    .btn-gold:hover {
+      background: linear-gradient(135deg, #F0D57C 0%, #D4AF37 100%);
+      box-shadow: 0 10px 32px rgba(212, 175, 55, 0.34);
+    }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0A0A0B;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 55, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(212, 175, 55, 0.5);
+    }
+  </style>
+</head>
+<body class="spotlight-bg min-h-screen overflow-x-hidden selection:bg-gold/30 selection:text-gold-light">
+  <!-- 细腻胶片颗粒层 -->
+  <div class="film-grain"></div>
+
+  <!-- 顶部极简导航栏 -->
+  <header class="sticky top-0 z-30 border-b border-white/5 bg-obsidian/80 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <button onclick="goHome()" class="group flex items-center gap-2.5 text-left focus:outline-none">
+        <span class="flex h-8 w-8 items-center justify-center rounded-lg border border-gold-border bg-gold-muted text-gold transition group-hover:scale-105">
+          <!-- 胶片 SVG 图标 -->
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4" />
+          </svg>
+        </span>
+        <div>
+          <div class="font-serif text-sm font-semibold tracking-wider text-ivory sm:text-base">私人选片室</div>
+          <div class="hidden text-[10px] tracking-[0.2em] text-gold/80 sm:block">PRIVATE CINEMA PICKER</div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="startQuiz()" class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-ivory/90 transition hover:border-gold-border hover:text-gold-light sm:px-4">
+          筛选选片
+        </button>
+        <button onclick="openCatalog()" class="rounded-full border border-gold-border/60 bg-gold-muted px-3 py-1.5 text-xs text-gold-light transition hover:border-gold hover:bg-gold/20 sm:px-4">
+          全部 <span id="nav-catalog-count">2,568</span> 部片库
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10">
+
+    <!-- 1. 开屏欢迎页 -->
+    <section id="view-hero" class="animate-fade-up flex min-h-[72vh] flex-col items-center justify-center py-10 text-center">
+      <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-gold-border bg-gold-muted px-4 py-1.5 text-xs tracking-widest text-gold-light">
+        <span class="h-1.5 w-1.5 rounded-full bg-gold animate-pulse"></span>
+        <span>无评分干扰 · <span id="hero-catalog-badge">2,568</span> 部扩展片库</span>
+      </div>
+
+      <h1 class="font-serif text-4xl font-bold leading-tight tracking-wide text-ivory sm:text-6xl">
+        今晚，关掉灯光<br />
+        <span class="bg-gradient-to-r from-gold-light via-gold to-gold-dim bg-clip-text text-transparent">选一部对味的好电影</span>
+      </h1>
+
+      <p class="mt-6 max-w-xl text-sm leading-relaxed text-ash sm:text-base">
+        不被数字评分绑架，只根据此刻的心情、片长与观影场景，
+        从 <span id="hero-catalog-copy">2,568</span> 部横跨华语、欧美、日韩与东南亚的影片中，为你挑出今夜最合适的银幕时光。
+      </p>
+
+      <div class="mt-10 flex w-full max-w-md flex-col items-center justify-center gap-3.5 sm:flex-row">
+        <button onclick="startQuiz()" class="btn-gold flex w-full items-center justify-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold tracking-wider transition active:scale-95 sm:w-auto">
+          <span>开始选片</span>
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button onclick="openCatalog()" class="flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-8 py-3.5 text-sm font-medium text-ivory transition hover:border-gold-border hover:bg-gold-muted hover:text-gold-light active:scale-95 sm:w-auto">
+          <span>浏览全部片库</span>
+        </button>
+      </div>
+
+      <!-- 极简特性说明 -->
+      <div class="mt-16 grid w-full max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="rounded-2xl border border-white/5 bg-charcoal/60 p-4 backdrop-blur">
+          <div class="font-serif text-sm text-gold-light">6 步自由混搭</div>
+          <p class="mt-1 text-xs text-ash">类型、地区、年代、情绪全支持多选，例如同时选「爱情 + 喜剧」。</p>
+        </div>
+        <div class="rounded-2xl border border-white/5 bg-charcoal/60 p-4 backdrop-blur">
+          <div class="font-serif text-sm text-gold-light">官方片源海报</div>
+          <p class="mt-1 text-xs text-ash">自动抓取 iTunes / Wikipedia 官方海报并缓存，失败时仅以胶片框降级。</p>
+        </div>
+        <div class="rounded-2xl border border-white/5 bg-charcoal/60 p-4 backdrop-blur">
+          <div class="font-serif text-sm text-gold-light">7 大平台直达</div>
+          <p class="mt-1 text-xs text-ash">爱奇艺、优酷、腾讯、B 站、Netflix、Disney+、YouTube 一键搜索。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 6 步可多选筛选问卷 -->
+    <section id="view-quiz" class="hidden animate-fade-up mx-auto max-w-3xl py-4">
+      <div class="mb-8">
+        <div class="mb-2.5 flex items-center justify-between text-xs text-ash">
+          <span id="quiz-step-label" class="font-medium tracking-widest text-gold-light">第 1 / 6 步</span>
+          <span id="quiz-selected-count" class="text-ash">可多选，留空即不限</span>
+        </div>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+          <div id="quiz-progress-bar" class="h-full rounded-full bg-gradient-to-r from-gold-dim via-gold to-gold-light transition-all duration-500 ease-out" style="width: 16.67%;"></div>
+        </div>
+      </div>
+
+      <div class="rounded-3xl border border-white/10 bg-charcoal/90 p-6 shadow-2xl shadow-black/60 sm:p-8">
+        <h2 id="quiz-title" class="font-serif text-2xl font-semibold text-ivory sm:text-3xl">想看什么类型？</h2>
+        <p id="quiz-subtitle" class="mt-2 text-xs text-ash sm:text-sm">支持自由多选组合，点击即可选中或取消</p>
+
+        <div id="quiz-options" class="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5"></div>
+
+        <div class="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6">
+          <button id="btn-prev" onclick="prevStep()" class="rounded-full border border-white/10 bg-white/5 px-5 py-2.5 text-xs font-medium text-ivory transition hover:border-white/25 hover:bg-white/10 sm:text-sm">
+            上一步
+          </button>
+
+          <div class="flex items-center gap-2.5">
+            <button onclick="skipStep()" class="rounded-full border border-white/10 px-4 py-2.5 text-xs text-ash transition hover:border-gold-border/50 hover:text-ivory sm:text-sm">
+              跳过/不限
+            </button>
+            <button id="btn-next" onclick="nextStep()" class="btn-gold rounded-full px-6 py-2.5 text-xs font-semibold tracking-wider transition active:scale-95 sm:text-sm">
+              下一步
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="quiz-summary" class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-ash"></div>
+    </section>
+
+    <!-- 3. 推荐结果页 -->
+    <section id="view-results" class="hidden animate-fade-up">
+      <div class="mb-6 flex flex-col items-start justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <div class="text-xs tracking-[0.2em] text-gold">TONIGHT'S SELECTION</div>
+          <h2 class="mt-1 font-serif text-2xl font-bold text-ivory sm:text-3xl">为你挑选的银幕片单</h2>
+          <p id="results-filter-summary" class="mt-1.5 text-xs text-ash sm:text-sm"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="shuffleResults()" class="rounded-full border border-gold-border bg-gold-muted px-4 py-2 text-xs font-medium text-gold-light transition hover:bg-gold/25">
+            换一批推荐
+          </button>
+          <button onclick="restartQuiz()" class="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs text-ivory transition hover:border-white/30 hover:bg-white/10">
+            重新筛选
+          </button>
+          <button onclick="openCatalog()" class="rounded-full border border-white/10 px-4 py-2 text-xs text-ash transition hover:border-gold-border/50 hover:text-gold-light">
+            查看全部 <span id="results-catalog-count">2,568</span> 部片库
+          </button>
+        </div>
+      </div>
+
+      <div id="relaxed-banner" class="mb-6 hidden rounded-2xl border border-gold-border/60 bg-gold-muted px-4 py-3 text-xs text-gold-light sm:text-sm">
+        已为你放宽部分条件，匹配最相近佳片。
+      </div>
+
+      <div id="featured-movie-container" class="mb-10"></div>
+
+      <div>
+        <h3 class="mb-4 flex items-center gap-2 font-serif text-lg font-semibold text-ivory">
+          <span class="h-4 w-1 rounded-full bg-gold"></span>
+          <span>精选备选</span>
+        </h3>
+        <div id="backup-movies-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+    </section>
+
+    <!-- 4. 全部扩展片库页（分页渲染，流畅支撑 2,500+ 部） -->
+    <section id="view-catalog" class="hidden animate-fade-up">
+      <div class="mb-6 flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <div class="text-xs tracking-[0.2em] text-gold">FULL ARCHIVE · <span id="catalog-header-badge">2,568</span> FILMS</div>
+          <h2 class="mt-1 font-serif text-2xl font-bold text-ivory sm:text-3xl">全部 <span id="catalog-title-count">2,568</span> 部扩展片库</h2>
+          <p class="mt-1 text-xs text-ash">包含 68 部精选旗舰片单与 2,500 部确定性扩展片源，支持多维检索与分页浏览。</p>
+        </div>
+
+        <button onclick="startQuiz()" class="btn-gold self-start rounded-full px-5 py-2 text-xs font-semibold tracking-wider transition sm:self-auto">
+          返回筛选选片
+        </button>
+      </div>
+
+      <!-- 片库筛选栏 -->
+      <div class="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-charcoal/80 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <input
+          id="catalog-search"
+          type="text"
+          oninput="onCatalogFilterChange()"
+          placeholder="搜索片名、英文名、类型或情绪..."
+          class="rounded-xl border border-white/10 bg-obsidian px-4 py-2.5 text-sm text-ivory placeholder-ash/60 focus:border-gold focus:outline-none lg:col-span-2"
+        />
+        <select
+          id="catalog-region"
+          onchange="onCatalogFilterChange()"
+          class="rounded-xl border border-white/10 bg-obsidian px-3.5 py-2.5 text-sm text-ivory focus:border-gold focus:outline-none"
+        >
+          <option value="">全部地区</option>
+          <option value="华语">华语</option>
+          <option value="欧美">欧美</option>
+          <option value="日韩">日韩</option>
+          <option value="东南亚">东南亚</option>
+        </select>
+        <select
+          id="catalog-genre"
+          onchange="onCatalogFilterChange()"
+          class="rounded-xl border border-white/10 bg-obsidian px-3.5 py-2.5 text-sm text-ivory focus:border-gold focus:outline-none"
+        >
+          <option value="">全部类型</option>
+          <option value="喜剧">喜剧</option>
+          <option value="爱情">爱情</option>
+          <option value="悬疑">悬疑</option>
+          <option value="科幻">科幻</option>
+          <option value="动作">动作</option>
+          <option value="剧情">剧情</option>
+          <option value="惊悚">惊悚</option>
+          <option value="动画">动画</option>
+          <option value="历史">历史</option>
+          <option value="音乐">音乐</option>
+        </select>
+        <select
+          id="catalog-duration"
+          onchange="onCatalogFilterChange()"
+          class="rounded-xl border border-white/10 bg-obsidian px-3.5 py-2.5 text-sm text-ivory focus:border-gold focus:outline-none"
+        >
+          <option value="">全部时长</option>
+          <option value="短小精悍">短小精悍 (&lt;110分)</option>
+          <option value="标准片长">标准片长 (110–140分)</option>
+          <option value="史诗巨作">史诗巨作 (&gt;140分)</option>
+        </select>
+      </div>
+
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-ash">
+        <div id="catalog-count"></div>
+        <div id="catalog-page-info"></div>
+      </div>
+
+      <div id="catalog-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"></div>
+
+      <!-- 分页控制器 -->
+      <div id="catalog-pagination" class="mt-8 flex flex-wrap items-center justify-center gap-2"></div>
+    </section>
+
+  </main>
+
+  <!-- 电影详情与 7 大平台直达弹窗 -->
+  <div id="movie-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onclick="handleModalBackdrop(event)">
+    <div class="animate-fade-up relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-gold-border/50 bg-charcoal shadow-2xl">
+      <button onclick="closeModal()" aria-label="关闭弹窗" class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/50 text-ivory transition hover:border-gold hover:text-gold">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+        </svg>
+      </button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <footer class="relative z-10 border-t border-white/5 py-8 text-center text-xs text-ash/70">
+    私人选片室 · 暗黑影院风单文件应用 · 不含任何评分数字 · 祝你观影愉快
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. 筛选问卷配置（6 步可多选）
+    // =========================================================
+    const QUIZ_STEPS = [
+      {
+        key: 'genres',
+        title: '想看什么类型？',
+        subtitle: '支持自由多选混搭，比如同时选中「爱情」和「喜剧」',
+        options: ['喜剧', '爱情', '悬疑', '科幻', '动作', '剧情', '惊悚', '动画', '历史', '音乐'],
+      },
+      {
+        key: 'regions',
+        title: '偏好哪个地区？',
+        subtitle: '选择你偏爱的电影语境与叙事气质',
+        options: ['华语', '欧美', '日韩', '东南亚'],
+      },
+      {
+        key: 'eras',
+        title: '偏爱哪个年代？',
+        subtitle: '不同年代的银幕光影，有着截然不同的质感',
+        options: [
+          { value: '经典老片', label: '经典老片', sub: '1995以前' },
+          { value: '黄金年代', label: '黄金年代', sub: '1995–2010' },
+          { value: '近十年佳作', label: '近十年佳作', sub: '2011–2020' },
+          { value: '最新力作', label: '最新力作', sub: '2021至今' },
+        ],
+      },
+      {
+        key: 'moods',
+        title: '此刻的观影情绪？',
+        subtitle: '让电影接住你今晚的状态',
+        options: ['轻松解压', '暖心治愈', '烧脑反转', '热血爽感', '沉浸催泪', '暗黑刺激'],
+      },
+      {
+        key: 'durations',
+        title: '时长偏好？',
+        subtitle: '根据今晚的可用时间来决定',
+        options: [
+          { value: '短小精悍', label: '短小精悍', sub: '110分钟以内' },
+          { value: '标准片长', label: '标准片长', sub: '110–140分钟' },
+          { value: '史诗巨作', label: '史诗巨作', sub: '140分钟以上' },
+        ],
+      },
+      {
+        key: 'scenes',
+        title: '观影场景？',
+        subtitle: '最后一步，马上为你匹配今夜片单',
+        options: ['一个人沉浸', '约会/两人看', '朋友聚会', '周末放松'],
+      },
+    ];
+
+    // 7 大主流正版平台搜索直达配置
+    const PLATFORMS = [
+      {
+        name: '爱奇艺',
+        color: 'hover:border-emerald-400/70 hover:text-emerald-300',
+        dot: 'bg-emerald-400',
+        url: (q) => `https://so.iqiyi.com/so/q_${encodeURIComponent(q)}`,
+      },
+      {
+        name: '优酷',
+        color: 'hover:border-sky-400/70 hover:text-sky-300',
+        dot: 'bg-sky-400',
+        url: (q) => `https://so.youku.com/search_video/q_${encodeURIComponent(q)}`,
+      },
+      {
+        name: '腾讯视频',
+        color: 'hover:border-orange-400/70 hover:text-orange-300',
+        dot: 'bg-orange-400',
+        url: (q) => `https://v.qq.com/x/search/?q=${encodeURIComponent(q)}`,
+      },
+      {
+        name: '哔哩哔哩',
+        color: 'hover:border-pink-400/70 hover:text-pink-300',
+        dot: 'bg-pink-400',
+        url: (q) => `https://search.bilibili.com/all?keyword=${encodeURIComponent(q)}`,
+      },
+      {
+        name: 'Netflix',
+        color: 'hover:border-red-500/70 hover:text-red-300',
+        dot: 'bg-red-500',
+        url: (q) => `https://www.netflix.com/search?q=${encodeURIComponent(q)}`,
+      },
+      {
+        name: 'Disney+',
+        color: 'hover:border-indigo-400/70 hover:text-indigo-300',
+        dot: 'bg-indigo-400',
+        url: (q) => `https://www.disneyplus.com/search?q=${encodeURIComponent(q)}`,
+      },
+      {
+        name: 'YouTube',
+        color: 'hover:border-rose-400/70 hover:text-rose-300',
+        dot: 'bg-rose-400',
+        url: (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q + ' movie')}`,
+      },
+    ];
+
+    // =========================================================
+    // 2. 68 部旗舰精选片单（严格无评分）
+    // =========================================================
+    const FLAGSHIP_MOVIES = [
+      // —— 华语（24 部）——
+      { title: '爱情神话', originalTitle: 'B for Busy', year: 2021, region: '华语', genres: ['爱情', '喜剧', '剧情'], era: '最新力作', moods: ['轻松解压', '暖心治愈'], duration: 112, scenes: ['约会/两人看', '周末放松'], tagline: '上海弄堂里的成年人爱情交锋，轻盈机智又充满烟火气的松弛感。' },
+      { title: '让子弹飞', originalTitle: 'Let the Bullets Fly', year: 2010, region: '华语', genres: ['喜剧', '动作', '剧情'], era: '黄金年代', moods: ['热血爽感', '轻松解压', '烧脑反转'], duration: 132, scenes: ['朋友聚会', '周末放松'], tagline: '鹅城风起云涌，台词句句带锋，酣畅淋漓的荒诞讽刺盛宴。' },
+      { title: '霸王别姬', originalTitle: 'Farewell My Concubine', year: 1993, region: '华语', genres: ['剧情', '历史', '爱情'], era: '经典老片', moods: ['沉浸催泪'], duration: 171, scenes: ['一个人沉浸'], tagline: '横跨半个世纪的戏梦人生，一段不疯魔不成活的华语影史丰碑。' },
+      { title: '无间道', originalTitle: 'Infernal Affairs', year: 2002, region: '华语', genres: ['悬疑', '惊悚', '动作'], era: '黄金年代', moods: ['烧脑反转', '暗黑刺激'], duration: 101, scenes: ['一个人沉浸', '朋友聚会'], tagline: '天台对峙的宿命回响，香港警匪卧底题材最凌厉的双雄博弈。' },
+      { title: '疯狂的石头', originalTitle: 'Crazy Stone', year: 2006, region: '华语', genres: ['喜剧', '悬疑'], era: '黄金年代', moods: ['轻松解压', '热血爽感'], duration: 98, scenes: ['朋友聚会', '周末放松'], tagline: '一块翡翠引发的多线荒诞闹剧，节奏飞起的重庆黑色幽默。' },
+      { title: '喜剧之王', originalTitle: 'King of Comedy', year: 1999, region: '华语', genres: ['喜剧', '爱情', '剧情'], era: '黄金年代', moods: ['暖心治愈', '轻松解压'], duration: 85, scenes: ['约会/两人看', '周末放松'], tagline: '海边那句笨拙却滚烫的承诺，笑着笑着就让人湿了眼眶。' },
+      { title: '花样年华', originalTitle: 'In the Mood for Love', year: 2000, region: '华语', genres: ['爱情', '剧情'], era: '黄金年代', moods: ['沉浸催泪'], duration: 98, scenes: ['一个人沉浸', '约会/两人看'], tagline: '旗袍、雨夜与擦肩而过的克制深情，将东方暧昧美学拍到极致。' },
+      { title: '重庆森林', originalTitle: 'Chungking Express', year: 1994, region: '华语', genres: ['爱情', '剧情', '喜剧'], era: '经典老片', moods: ['暖心治愈', '轻松解压'], duration: 102, scenes: ['一个人沉浸', '约会/两人看'], tagline: '过期罐头、加州梦与晃动的镜头，都市孤独灵魂最浪漫的避难所。' },
+      { title: '阳光普照', originalTitle: 'A Sun', year: 2019, region: '华语', genres: ['剧情'], era: '近十年佳作', moods: ['沉浸催泪', '暖心治愈'], duration: 156, scenes: ['一个人沉浸'], tagline: '一个普通家庭在阴影与阳光间的挣扎与和解，后劲绵长如潮水。' },
+      { title: '你好，李焕英', originalTitle: 'Hi, Mom', year: 2021, region: '华语', genres: ['喜剧', '剧情'], era: '最新力作', moods: ['暖心治愈', '沉浸催泪', '轻松解压'], duration: 128, scenes: ['周末放松', '约会/两人看'], tagline: '一场重返青春的温柔穿越，笑着送出一份最真挚的母爱告白。' },
+      { title: '流浪地球2', originalTitle: 'The Wandering Earth II', year: 2023, region: '华语', genres: ['科幻', '动作', '剧情'], era: '最新力作', moods: ['热血爽感', '沉浸催泪'], duration: 173, scenes: ['朋友聚会', '周末放松'], tagline: '太空电梯与月球危机的宏大史诗，属于中国科幻的硬核浪漫。' },
+      { title: '封神第一部：朝歌风云', originalTitle: 'Creation of the Gods I', year: 2023, region: '华语', genres: ['动作', '历史', '剧情'], era: '最新力作', moods: ['热血爽感'], duration: 148, scenes: ['朋友聚会', '周末放松'], tagline: '古典神话的磅礴重塑，质子归家的史诗质感拉满大银幕张力。' },
+      { title: '周处除三害', originalTitle: 'The Pig, the Snake and the Pigeon', year: 2023, region: '华语', genres: ['动作', '惊悚', '剧情'], era: '最新力作', moods: ['暗黑刺激', '热血爽感'], duration: 134, scenes: ['一个人沉浸', '朋友聚会'], tagline: '生猛狠辣的罪恶清理之旅，节奏紧凑、情绪直给的暗黑爽片。' },
+      { title: '饮食男女', originalTitle: 'Eat Drink Man Woman', year: 1994, region: '华语', genres: ['剧情', '喜剧', '爱情'], era: '经典老片', moods: ['暖心治愈', '轻松解压'], duration: 124, scenes: ['周末放松', '约会/两人看'], tagline: '一桌色香味俱全的周日晚宴，盛满家人之间说不出口的牵挂。' },
+      { title: '甜蜜蜜', originalTitle: 'Comrades: Almost a Love Story', year: 1996, region: '华语', genres: ['爱情', '剧情'], era: '黄金年代', moods: ['沉浸催泪', '暖心治愈'], duration: 118, scenes: ['约会/两人看', '一个人沉浸'], tagline: '时代浪潮里的十年聚散，街角再遇时的微笑胜过千言万语。' },
+      { title: '大话西游之大圣娶亲', originalTitle: 'A Chinese Odyssey Part Two', year: 1995, region: '华语', genres: ['喜剧', '爱情', '动作'], era: '黄金年代', moods: ['轻松解压', '沉浸催泪'], duration: 95, scenes: ['周末放松', '朋友聚会'], tagline: '城墙上的那一声叹息，是多少人长大后才终于看懂的爱情寓言。' },
+      { title: '卧虎藏龙', originalTitle: 'Crouching Tiger, Hidden Dragon', year: 2000, region: '华语', genres: ['动作', '爱情', '剧情'], era: '黄金年代', moods: ['沉浸催泪', '热血爽感'], duration: 120, scenes: ['一个人沉浸', '约会/两人看'], tagline: '竹林轻功与江湖儿女的克制宿命，流动如水墨的东方武侠诗。' },
+      { title: '功夫', originalTitle: 'Kung Fu Hustle', year: 2004, region: '华语', genres: ['喜剧', '动作'], era: '黄金年代', moods: ['轻松解压', '热血爽感'], duration: 99, scenes: ['朋友聚会', '周末放松'], tagline: '猪笼城寨里的高手云集，天马行空的无厘头功夫狂欢。' },
+      { title: '色，戒', originalTitle: 'Lust, Caution', year: 2007, region: '华语', genres: ['剧情', '惊悚', '历史', '爱情'], era: '黄金年代', moods: ['暗黑刺激', '沉浸催泪'], duration: 158, scenes: ['一个人沉浸'], tagline: '民国暗夜里的危险试探，在戏假情真中坠入无法回头的漩涡。' },
+      { title: '我不是药神', originalTitle: 'Dying to Survive', year: 2018, region: '华语', genres: ['剧情', '喜剧'], era: '近十年佳作', moods: ['沉浸催泪', '暖心治愈'], duration: 117, scenes: ['一个人沉浸', '周末放松'], tagline: '小人物在现实缝隙里点燃微光，让人笑过之后久久沉默。' },
+      { title: '隐入尘烟', originalTitle: 'Return to Dust', year: 2022, region: '华语', genres: ['剧情', '爱情'], era: '最新力作', moods: ['沉浸催泪', '暖心治愈'], duration: 133, scenes: ['一个人沉浸'], tagline: '西北土地上两个边缘灵魂的相濡以沫，安静却直击人心。' },
+      { title: '哪吒之魔童降世', originalTitle: 'Ne Zha', year: 2019, region: '华语', genres: ['动画', '动作', '喜剧'], era: '近十年佳作', moods: ['热血爽感', '轻松解压'], duration: 110, scenes: ['朋友聚会', '周末放松'], tagline: '打破成见的少年孤勇，燃爽之余也藏着笨拙而滚烫的亲情。' },
+      { title: '长安三万里', originalTitle: 'Chang An', year: 2023, region: '华语', genres: ['动画', '历史', '剧情'], era: '最新力作', moods: ['热血爽感', '沉浸催泪'], duration: 168, scenes: ['周末放松', '一个人沉浸'], tagline: '只要诗在，长安就在。一场横跨盛唐群星的浪漫国风画卷。' },
+      { title: '雄狮少年', originalTitle: 'I Am What I Am', year: 2021, region: '华语', genres: ['动画', '喜剧', '剧情'], era: '最新力作', moods: ['热血爽感', '暖心治愈'], duration: 104, scenes: ['周末放松', '朋友聚会'], tagline: '鼓点响起时，无名小卒也能在岭南阳光下跃出自己的光芒。' },
+
+      // —— 欧美（22 部）——
+      { title: '星际穿越', originalTitle: 'Interstellar', year: 2014, region: '欧美', genres: ['科幻', '剧情'], era: '近十年佳作', moods: ['沉浸催泪', '烧脑反转'], duration: 169, scenes: ['一个人沉浸', '约会/两人看'], tagline: '穿越虫洞与时间洪流，宇宙最宏大的浪漫终究指向爱与回家。' },
+      { title: '肖申克的救赎', originalTitle: 'The Shawshank Redemption', year: 1994, region: '欧美', genres: ['剧情'], era: '经典老片', moods: ['暖心治愈', '沉浸催泪'], duration: 142, scenes: ['一个人沉浸', '周末放松'], tagline: '高墙之内从不熄灭的希望之火，给每一个身处低谷的人以力量。' },
+      { title: '盗梦空间', originalTitle: 'Inception', year: 2010, region: '欧美', genres: ['科幻', '悬疑', '动作'], era: '黄金年代', moods: ['烧脑反转', '热血爽感'], duration: 148, scenes: ['朋友聚会', '一个人沉浸'], tagline: '层层嵌套的梦境迷宫，旋转的陀螺至今仍在观众心里转动。' },
+      { title: '楚门的世界', originalTitle: 'The Truman Show', year: 1998, region: '欧美', genres: ['剧情', '喜剧', '科幻'], era: '黄金年代', moods: ['暖心治愈', '烧脑反转'], duration: 103, scenes: ['一个人沉浸', '约会/两人看'], tagline: '如果再也见不到你，祝你早安、午安、晚安——关于自由的温柔觉醒。' },
+      { title: '爱在黎明破晓前', originalTitle: 'Before Sunrise', year: 1995, region: '欧美', genres: ['爱情', '剧情'], era: '黄金年代', moods: ['暖心治愈', '轻松解压'], duration: 101, scenes: ['约会/两人看', '一个人沉浸'], tagline: '维也纳街头的一夜漫游，两个陌生灵魂用聊天谈了一场最美的恋爱。' },
+      { title: '爱乐之城', originalTitle: 'La La Land', year: 2016, region: '欧美', genres: ['爱情', '音乐', '剧情'], era: '近十年佳作', moods: ['沉浸催泪', '暖心治愈'], duration: 128, scenes: ['约会/两人看', '一个人沉浸'], tagline: '紫暮星空下的爵士与舞步，献给每一个勇敢追梦又学会告别的傻瓜。' },
+      { title: '布达佩斯大饭店', originalTitle: 'The Grand Budapest Hotel', year: 2014, region: '欧美', genres: ['喜剧', '剧情'], era: '近十年佳作', moods: ['轻松解压', '暖心治愈'], duration: 99, scenes: ['约会/两人看', '周末放松'], tagline: '强迫症级对称构图与马卡龙色调，一场优雅又俏皮的欧洲复古童话。' },
+      { title: '奥本海默', originalTitle: 'Oppenheimer', year: 2023, region: '欧美', genres: ['历史', '剧情', '惊悚'], era: '最新力作', moods: ['暗黑刺激', '烧脑反转'], duration: 180, scenes: ['一个人沉浸'], tagline: '普罗米修斯盗火的轰鸣与良知审判，视听压迫感极强的现代史诗。' },
+      { title: '瞬息全宇宙', originalTitle: 'Everything Everywhere All at Once', year: 2022, region: '欧美', genres: ['科幻', '喜剧', '动作'], era: '最新力作', moods: ['热血爽感', '沉浸催泪', '轻松解压'], duration: 139, scenes: ['朋友聚会', '约会/两人看'], tagline: '天马行空的多重宇宙狂想，落脚点却是最朴素的一句“我依然选择陪你”。' },
+      { title: '沙丘', originalTitle: 'Dune', year: 2021, region: '欧美', genres: ['科幻', '动作', '剧情'], era: '最新力作', moods: ['热血爽感', '暗黑刺激'], duration: 155, scenes: ['一个人沉浸', '周末放松'], tagline: '黄沙漫卷的异星宿命，沉浸感拉满的史诗级视听与配乐洗礼。' },
+      { title: '蜘蛛侠：纵横宇宙', originalTitle: 'Spider-Man: Across the Spider-Verse', year: 2023, region: '欧美', genres: ['动画', '动作', '科幻'], era: '最新力作', moods: ['热血爽感', '轻松解压'], duration: 140, scenes: ['朋友聚会', '周末放松'], tagline: '每一帧都能截下来当壁纸的视觉革命，打破命运枷锁的少年宣言。' },
+      { title: '寻梦环游记', originalTitle: 'Coco', year: 2017, region: '欧美', genres: ['动画', '音乐', '剧情'], era: '近十年佳作', moods: ['暖心治愈', '沉浸催泪'], duration: 105, scenes: ['周末放松', '约会/两人看'], tagline: '万寿菊铺成的亡灵桥上，真正的告别不是死亡，而是遗忘。' },
+      { title: '心灵奇旅', originalTitle: 'Soul', year: 2020, region: '欧美', genres: ['动画', '音乐', '喜剧'], era: '近十年佳作', moods: ['暖心治愈', '轻松解压'], duration: 100, scenes: ['一个人沉浸', '周末放松'], tagline: '生活的“火花”未必是伟大梦想，也许只是秋风吹落的那片枫叶。' },
+      { title: '海上钢琴师', originalTitle: 'The Legend of 1900', year: 1998, region: '欧美', genres: ['音乐', '剧情'], era: '黄金年代', moods: ['沉浸催泪', '暖心治愈'], duration: 165, scenes: ['一个人沉浸'], tagline: '从未踏上陆地的天才乐手，在 88 个琴键上奏尽他完整的宇宙。' },
+      { title: '放牛班的春天', originalTitle: 'The Chorus', year: 2004, region: '欧美', genres: ['音乐', '剧情'], era: '黄金年代', moods: ['暖心治愈', '沉浸催泪'], duration: 97, scenes: ['周末放松', '约会/两人看'], tagline: '纸飞机载着童声合唱飞出铁窗，温柔的善意足以照亮整个童年。' },
+      { title: '控方证人', originalTitle: 'Witness for the Prosecution', year: 1957, region: '欧美', genres: ['悬疑', '剧情'], era: '经典老片', moods: ['烧脑反转', '轻松解压'], duration: 116, scenes: ['一个人沉浸', '朋友聚会'], tagline: '法庭交锋机智幽默，结局连续反转至今仍令人拍案叫绝。' },
+      { title: '教父', originalTitle: 'The Godfather', year: 1972, region: '欧美', genres: ['剧情', '惊悚', '历史'], era: '经典老片', moods: ['暗黑刺激'], duration: 175, scenes: ['一个人沉浸'], tagline: '家族、权力与孤独的古典悲剧，教科书级别的电影光影与叙事。' },
+      { title: '低俗小说', originalTitle: 'Pulp Fiction', year: 1994, region: '欧美', genres: ['惊悚', '喜剧', '动作'], era: '经典老片', moods: ['暗黑刺激', '轻松解压'], duration: 154, scenes: ['朋友聚会', '一个人沉浸'], tagline: '打乱时间线的黑色酷炫拼图，话痨杀手与复古摇滚的极致狂欢。' },
+      { title: '利刃出鞘', originalTitle: 'Knives Out', year: 2019, region: '欧美', genres: ['悬疑', '喜剧'], era: '近十年佳作', moods: ['烧脑反转', '轻松解压'], duration: 130, scenes: ['朋友聚会', '周末放松'], tagline: '老派庄园推理的现代翻新，线索精巧、笑点密集的惬意解谜夜。' },
+      { title: '银翼杀手2049', originalTitle: 'Blade Runner 2049', year: 2017, region: '欧美', genres: ['科幻', '悬疑', '剧情'], era: '近十年佳作', moods: ['暗黑刺激', '沉浸催泪'], duration: 164, scenes: ['一个人沉浸'], tagline: '霓虹雨雾与废墟橘光交织的赛博梦境，缓慢却直抵灵魂的孤独。' },
+      { title: '绿皮书', originalTitle: 'Green Book', year: 2018, region: '欧美', genres: ['喜剧', '剧情', '音乐'], era: '近十年佳作', moods: ['暖心治愈', '轻松解压'], duration: 130, scenes: ['周末放松', '约会/两人看'], tagline: '一趟跨越偏见的南部公路之旅，在钢琴声与笑声里收获真挚友谊。' },
+      { title: '爆裂鼓手', originalTitle: 'Whiplash', year: 2014, region: '欧美', genres: ['音乐', '剧情', '惊悚'], era: '近十年佳作', moods: ['热血爽感', '暗黑刺激'], duration: 106, scenes: ['一个人沉浸'], tagline: '汗水与鲜血砸向鼓面的极致张力，结尾十分钟令人屏息燃炸。' },
+
+      // —— 日韩（14 部）——
+      { title: '寄生虫', originalTitle: 'Parasite', year: 2019, region: '日韩', genres: ['惊悚', '剧情', '喜剧'], era: '近十年佳作', moods: ['烧脑反转', '暗黑刺激'], duration: 132, scenes: ['朋友聚会', '一个人沉浸'], tagline: '半地下室与山顶豪宅的阶层寓言，喜剧外壳下藏着令人脊背发凉的锐利。' },
+      { title: '千与千寻', originalTitle: 'Spirited Away', year: 2001, region: '日韩', genres: ['动画', '剧情'], era: '黄金年代', moods: ['暖心治愈', '沉浸催泪'], duration: 125, scenes: ['周末放松', '一个人沉浸'], tagline: '汤屋灯火与海上列车，别忘记自己的名字，也别丢掉最初的善良。' },
+      { title: '你的名字。', originalTitle: 'Your Name.', year: 2016, region: '日韩', genres: ['动画', '爱情', '科幻'], era: '近十年佳作', moods: ['暖心治愈', '沉浸催泪'], duration: 106, scenes: ['约会/两人看', '周末放松'], tagline: '彗星划过黄昏的奇迹交换，跨越时空只为记住你的名字。' },
+      { title: '铃芽之旅', originalTitle: 'Suzume', year: 2022, region: '日韩', genres: ['动画', '剧情', '科幻'], era: '最新力作', moods: ['暖心治愈', '沉浸催泪'], duration: 122, scenes: ['周末放松', '约会/两人看'], tagline: '一路向北的关门之旅，温柔拥抱记忆里的遗憾与创伤。' },
+      { title: '情书', originalTitle: 'Love Letter', year: 1995, region: '日韩', genres: ['爱情', '剧情'], era: '黄金年代', moods: ['沉浸催泪', '暖心治愈'], duration: 117, scenes: ['一个人沉浸', '约会/两人看'], tagline: '小樽雪原上的那一声呼喊，是青春暗恋最纯净也最动人的注脚。' },
+      { title: '小偷家族', originalTitle: 'Shoplifters', year: 2018, region: '日韩', genres: ['剧情'], era: '近十年佳作', moods: ['暖心治愈', '沉浸催泪'], duration: 121, scenes: ['一个人沉浸'], tagline: '没有血缘却紧紧依偎的屋檐，在贫瘠里开出最柔软的亲情之花。' },
+      { title: '燃烧', originalTitle: 'Burning', year: 2018, region: '日韩', genres: ['悬疑', '剧情', '惊悚'], era: '近十年佳作', moods: ['烧脑反转', '暗黑刺激'], duration: 148, scenes: ['一个人沉浸'], tagline: '夕阳下的哑剧与消失的温室，余韵极长、充满隐喻的心理悬疑。' },
+      { title: '杀人回忆', originalTitle: 'Memories of Murder', year: 2003, region: '日韩', genres: ['悬疑', '惊悚', '剧情'], era: '黄金年代', moods: ['暗黑刺激', '烧脑反转'], duration: 132, scenes: ['一个人沉浸'], tagline: '雨夜稻田里的无力追凶，最后凝视镜头的眼神刺穿整个银幕。' },
+      { title: '釜山行', originalTitle: 'Train to Busan', year: 2016, region: '日韩', genres: ['惊悚', '动作', '剧情'], era: '近十年佳作', moods: ['热血爽感', '暗黑刺激', '沉浸催泪'], duration: 118, scenes: ['朋友聚会', '周末放松'], tagline: '疾驰列车上的生死突围，把丧尸爽片拍出了令人落泪的人性温度。' },
+      { title: '首尔之春', originalTitle: '12.12: The Day', year: 2023, region: '日韩', genres: ['历史', '剧情', '惊悚'], era: '最新力作', moods: ['热血爽感', '暗黑刺激'], duration: 141, scenes: ['一个人沉浸', '朋友聚会'], tagline: '一夜之间改变命运的历史博弈，全程高能窒息的政治惊悚大片。' },
+      { title: '灌篮高手', originalTitle: 'The First Slam Dunk', year: 2022, region: '日韩', genres: ['动画', '剧情'], era: '最新力作', moods: ['热血爽感', '沉浸催泪'], duration: 124, scenes: ['朋友聚会', '周末放松'], tagline: '最后二十秒的无声读秒，献给所有曾为青春热泪盈眶的人。' },
+      { title: '菊次郎的夏天', originalTitle: 'Kikujiro', year: 1999, region: '日韩', genres: ['喜剧', '剧情', '音乐'], era: '黄金年代', moods: ['暖心治愈', '轻松解压'], duration: 121, scenes: ['周末放松', '约会/两人看'], tagline: '久石让的钢琴伴着蝉鸣与公路，一个不靠谱大叔送给孩子的盛夏礼物。' },
+      { title: '龙猫', originalTitle: 'My Neighbor Totoro', year: 1988, region: '日韩', genres: ['动画', '剧情'], era: '经典老片', moods: ['暖心治愈', '轻松解压'], duration: 86, scenes: ['周末放松', '约会/两人看'], tagline: '雨夜车站的伞与大橡树，永远能瞬间安抚疲惫灵魂的童年童话。' },
+      { title: '分手的决心', originalTitle: 'Decision to Leave', year: 2022, region: '日韩', genres: ['爱情', '悬疑', '惊悚'], era: '最新力作', moods: ['烧脑反转', '沉浸催泪'], duration: 138, scenes: ['一个人沉浸', '约会/两人看'], tagline: '海雾与山巅间的优雅悬疑，把克制的执念与沦陷拍得如诗如画。' },
+
+      // —— 东南亚（8 部）——
+      { title: '天才枪手', originalTitle: 'Bad Genius', year: 2017, region: '东南亚', genres: ['惊悚', '悬疑', '剧情'], era: '近十年佳作', moods: ['烧脑反转', '热血爽感'], duration: 130, scenes: ['朋友聚会', '周末放松'], tagline: '把一场考场作弊拍出碟中谍般的窒息节奏，青春爽感拉满。' },
+      { title: '初恋这件小事', originalTitle: 'Crazy Little Thing Called Love', year: 2010, region: '东南亚', genres: ['爱情', '喜剧'], era: '黄金年代', moods: ['暖心治愈', '轻松解压'], duration: 118, scenes: ['约会/两人看', '周末放松'], tagline: '偷偷努力变更好的青春心动，甜而不腻的校园初恋记忆。' },
+      { title: '冬荫功', originalTitle: 'Tom-Yum-Goong', year: 2005, region: '东南亚', genres: ['动作', '惊悚'], era: '黄金年代', moods: ['热血爽感', '暗黑刺激'], duration: 108, scenes: ['朋友聚会', '周末放松'], tagline: '拳拳到肉的长镜头硬核泰拳，为了救回大象一路打穿悉尼。' },
+      { title: '姥姥的外孙', originalTitle: 'How to Make Millions Before Grandma Dies', year: 2024, region: '东南亚', genres: ['剧情', '喜剧'], era: '最新力作', moods: ['暖心治愈', '沉浸催泪'], duration: 125, scenes: ['周末放松', '一个人沉浸'], tagline: '从计较遗产开始的陪伴日常，细腻真挚到让人不知不觉泣不成声。' },
+      { title: '突袭', originalTitle: 'The Raid: Redemption', year: 2011, region: '东南亚', genres: ['动作', '惊悚'], era: '近十年佳作', moods: ['热血爽感', '暗黑刺激'], duration: 101, scenes: ['朋友聚会', '一个人沉浸'], tagline: '公寓楼里的无喘息近身肉搏，现代动作电影的肾上腺素标杆。' },
+      { title: '鬼夫', originalTitle: 'Pee Mak', year: 2013, region: '东南亚', genres: ['喜剧', '爱情', '惊悚'], era: '近十年佳作', moods: ['轻松解压', '暖心治愈'], duration: 115, scenes: ['朋友聚会', '约会/两人看'], tagline: '披着泰式恐怖外衣的爆笑爱情片，笑到流泪最后却意外温柔。' },
+      { title: '爸妈不在家', originalTitle: 'Ilo Ilo', year: 2013, region: '东南亚', genres: ['剧情'], era: '近十年佳作', moods: ['暖心治愈', '沉浸催泪'], duration: 99, scenes: ['一个人沉浸'], tagline: '金融危机下的新加坡家庭切片，克制平淡中藏着动人的善意。' },
+      { title: '你与我和我', originalTitle: 'You & Me & Me', year: 2023, region: '东南亚', genres: ['爱情', '喜剧', '剧情'], era: '最新力作', moods: ['暖心治愈', '轻松解压'], duration: 121, scenes: ['约会/两人看', '周末放松'], tagline: '千禧年前夕的双胞胎青春日记，轻快明亮如热带汽水般治愈。' },
+    ];
+
+    // =========================================================
+    // 3. 确定性伪随机数生成器（PRNG）与 2,500 部扩展片库生成
+    // =========================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function eraFromYear(year) {
+      if (year < 1995) return '经典老片';
+      if (year <= 2010) return '黄金年代';
+      if (year <= 2020) return '近十年佳作';
+      return '最新力作';
+    }
+
+    const EXPANDED_TARGET = 2500;
+
+    const REGION_POOLS = {
+      华语: {
+        prefixes: ['夜色', '春风', '山海', '星河', '孤城', '长安', '雾港', '南风', '归途', '青石', '霓虹', '余烬', '白昼', '回声', '浮生'],
+        nouns: ['档案', '信笺', '车站', '序曲', '迷局', '渡口', '棋局', '光年', '挽歌', '画廊', '纪事', '夜航', '风语', '残梦', '密码'],
+        enAdjs: ['Midnight', 'Crimson', 'Jade', 'Silent', 'Velvet', 'Golden', 'Distant', 'Paper', 'Amber', 'Northern'],
+        enNouns: ['Harbor', 'Lantern', 'Chronicle', 'Echo', 'Horizon', 'Odyssey', 'Monsoon', 'Mirage', 'Sonnet', 'Cipher'],
+      },
+      欧美: {
+        prefixes: ['午夜', '铁幕', '深空', '灰烬', '极光', '烈日', '悬崖', '钟摆', '猎手', '回廊', '风暴', '北境', '黑曜', '余波', '迷航'],
+        nouns: ['协议', '证词', '航线', '边界', '共振', '法则', '夜宴', '倒影', '远征', '密室', '交响', '残局', '宣言', '轨迹', '灯塔'],
+        enAdjs: ['Iron', 'Solar', 'Hollow', 'Glass', 'Winter', 'Cobalt', 'Last', 'Neon', 'Quiet', 'Shattered'],
+        enNouns: ['Meridian', 'Protocol', 'Vesper', 'Solstice', 'Syndicate', 'Horizon', 'Requiem', 'Paradox', 'Atlas', 'Nocturne'],
+      },
+      日韩: {
+        prefixes: ['东京', '首尔', '雨季', '海潮', '樱落', '胶片', '黄昏', '列车', '冬岛', '微光', '纸船', '风铃', '静巷', '白雪', '夜曲'],
+        nouns: ['日记', '物语', '约定', '车站', '残响', '碎片', '信箱', '航标', '梦境', '季风', '剪影', '告别', '花火', '诗篇', '书店'],
+        enAdjs: ['Tokyo', 'Seoul', 'Rainy', 'Autumn', 'Silver', 'Paper', 'Coastal', 'Fading', 'Lucid', 'Tender'],
+        enNouns: ['Letter', 'Train', 'Tide', 'Notebook', 'Silhouette', 'Monolith', 'Dusk', 'Melody', 'Harbor', 'Memory'],
+      },
+      东南亚: {
+        prefixes: ['湄公', '热带', '季风', '椰影', '金沙', '赤道', '海岛', '晚钟', '雨林', '旧港', '日光', '潮汐', '浮桥', '香料', '青柠'],
+        nouns: ['往事', '快车', '秘境', '夜话', '旅人', '传说', '画船', '夏至', '迷途', '回响', '歌谣', '码头', '灯火', '日记', '风车'],
+        enAdjs: ['Tropical', 'Mekong', 'Golden', 'Monsoon', 'Coral', 'Sunlit', 'Emerald', 'Driftwood', 'Midnight', 'Breeze'],
+        enNouns: ['Express', 'Chronicle', 'Shore', 'Fable', 'Canvas', 'Echo', 'Lantern', 'Voyage', 'Veranda', 'Horizon'],
+      },
+    };
+
+    const ALL_GENRES = ['喜剧', '爱情', '悬疑', '科幻', '动作', '剧情', '惊悚', '动画', '历史', '音乐'];
+    const ALL_MOODS = ['轻松解压', '暖心治愈', '烧脑反转', '热血爽感', '沉浸催泪', '暗黑刺激'];
+    const ALL_SCENES = ['一个人沉浸', '约会/两人看', '朋友聚会', '周末放松'];
+    const TAGLINE_TEMPLATES = [
+      '在克制与爆发之间寻找平衡，留给深夜观众一段久难平息的银幕余温。',
+      '以冷峻摄影切开现实切面，用层层铺垫的细节完成一场意料之外的共振。',
+      '轻快叙事包裹深层情感，适合关灯独处或与懂的人并肩细品。',
+      '高张力剪辑与声场调度交织，从第一分钟起便牢牢锁住视线。',
+      '跨越南北与时间的记忆拼图，在平凡日常里打捞被忽略的闪光。',
+    ];
+
+    function buildExpandedCatalog() {
+      const rand = mulberry32(20261230);
+      const regions = ['华语', '欧美', '日韩', '东南亚'];
+      const list = FLAGSHIP_MOVIES.map((m, i) => ({ ...m, id: `flagship-${i}`, isFlagship: true }));
+
+      for (let i = 1; i <= EXPANDED_TARGET; i++) {
+        const region = regions[i % regions.length];
+        const pool = REGION_POOLS[region];
+        const p = pool.prefixes[Math.floor(rand() * pool.prefixes.length)];
+        const n = pool.nouns[Math.floor(rand() * pool.nouns.length)];
+        const ea = pool.enAdjs[Math.floor(rand() * pool.enAdjs.length)];
+        const en = pool.enNouns[Math.floor(rand() * pool.enNouns.length)];
+
+        const year = 1978 + Math.floor(rand() * 49); // 1978–2026
+        const g1 = ALL_GENRES[Math.floor(rand() * ALL_GENRES.length)];
+        let g2 = ALL_GENRES[Math.floor(rand() * ALL_GENRES.length)];
+        if (g2 === g1) g2 = '剧情';
+
+        const m1 = ALL_MOODS[Math.floor(rand() * ALL_MOODS.length)];
+        let m2 = ALL_MOODS[Math.floor(rand() * ALL_MOODS.length)];
+        if (m2 === m1) m2 = '暖心治愈';
+
+        const s1 = ALL_SCENES[Math.floor(rand() * ALL_SCENES.length)];
+        let s2 = ALL_SCENES[Math.floor(rand() * ALL_SCENES.length)];
+        if (s2 === s1) s2 = '周末放松';
+
+        const duration = 84 + Math.floor(rand() * 98); // 84–181 min
+        const edition = i % 17 === 0 ? '（导演剪辑版）' : i % 29 === 0 ? '（4K修复）' : '';
+
+        list.push({
+          id: `archive-${i}`,
+          isFlagship: false,
+          title: `${p}${n} #${String(i).padStart(4, '0')}${edition}`,
+          originalTitle: `${ea} ${en} ${year}`,
+          year,
+          region,
+          genres: [g1, g2],
+          era: eraFromYear(year),
+          moods: [m1, m2],
+          duration,
+          scenes: [s1, s2],
+          tagline: TAGLINE_TEMPLATES[i % TAGLINE_TEMPLATES.length],
+        });
+      }
+
+      return list;
+    }
+
+    const MOVIES = buildExpandedCatalog();
+    const TOTAL_FORMATTED = MOVIES.length.toLocaleString('en-US');
+
+    // 同步全站片库数量文案
+    ['nav-catalog-count', 'hero-catalog-badge', 'hero-catalog-copy', 'results-catalog-count', 'catalog-header-badge', 'catalog-title-count'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = TOTAL_FORMATTED;
+    });
+
+    // =========================================================
+    // 4. 全局状态与视图切换
+    // =========================================================
+    let currentStep = 0;
+    const userFilters = {
+      genres: [],
+      regions: [],
+      eras: [],
+      moods: [],
+      durations: [],
+      scenes: [],
+    };
+    let currentResultsPool = [];
+    let currentOffset = 0;
+    let isRelaxedMatch = false;
+
+    // 片库分页状态
+    const CATALOG_PAGE_SIZE = 24;
+    let catalogPage = 1;
+    let catalogFilteredCache = MOVIES;
+
+    // 官方海报缓存与并发节流队列
+    const posterCache = new Map();
+    const posterQueue = [];
+    let activePosterFetches = 0;
+    const MAX_CONCURRENT_POSTERS = 3;
+
+    function showView(viewId) {
+      ['view-hero', 'view-quiz', 'view-results', 'view-catalog'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      const target = document.getElementById(viewId);
+      if (target) {
+        target.classList.remove('hidden');
+        target.classList.remove('animate-fade-up');
+        void target.offsetWidth;
+        target.classList.add('animate-fade-up');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goHome() {
+      showView('view-hero');
+    }
+
+    function startQuiz() {
+      currentStep = 0;
+      renderQuizStep();
+      showView('view-quiz');
+    }
+
+    function restartQuiz() {
+      Object.keys(userFilters).forEach((k) => { userFilters[k] = []; });
+      currentStep = 0;
+      renderQuizStep();
+      showView('view-quiz');
+    }
+
+    function openCatalog() {
+      catalogPage = 1;
+      renderCatalog();
+      showView('view-catalog');
+    }
+
+    // =========================================================
+    // 5. 问卷渲染与交互逻辑
+    // =========================================================
+    function renderQuizStep() {
+      const step = QUIZ_STEPS[currentStep];
+      const total = QUIZ_STEPS.length;
+
+      document.getElementById('quiz-step-label').textContent = `第 ${currentStep + 1} / ${total} 步`;
+      document.getElementById('quiz-progress-bar').style.width = `${((currentStep + 1) / total) * 100}%`;
+      document.getElementById('quiz-title').textContent = step.title;
+      document.getElementById('quiz-subtitle').textContent = step.subtitle;
+
+      const selectedArr = userFilters[step.key];
+      document.getElementById('quiz-selected-count').textContent =
+        selectedArr.length > 0 ? `已选 ${selectedArr.length} 项` : '可多选，留空即不限';
+
+      const optionsContainer = document.getElementById('quiz-options');
+      optionsContainer.className =
+        step.options.length <= 4
+          ? 'mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2'
+          : step.options.length <= 6
+          ? 'mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3'
+          : 'mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5';
+
+      optionsContainer.innerHTML = step.options
+        .map((opt) => {
+          const val = typeof opt === 'string' ? opt : opt.value;
+          const label = typeof opt === 'string' ? opt : opt.label;
+          const sub = typeof opt === 'object' ? opt.sub : '';
+          const active = selectedArr.includes(val);
+          return `
+            <button
+              type="button"
+              onclick="toggleOption('${step.key}', '${val}')"
+              class="flex flex-col items-center justify-center rounded-2xl border px-4 py-3.5 text-center transition duration-200 active:scale-95 ${
+                active
+                  ? 'option-selected'
+                  : 'border-white/10 bg-obsidian/70 text-ivory/90 hover:border-gold-border/60 hover:bg-white/5'
+              }"
+            >
+              <span class="text-sm font-medium">${label}</span>
+              ${sub ? `<span class="mt-0.5 text-[11px] ${active ? 'text-gold-light/80' : 'text-ash'}">${sub}</span>` : ''}
+            </button>
+          `;
+        })
+        .join('');
+
+      document.getElementById('btn-prev').style.visibility = currentStep === 0 ? 'hidden' : 'visible';
+      document.getElementById('btn-next').textContent = currentStep === total - 1 ? '查看今夜推荐' : '下一步';
+
+      renderQuizSummary();
+    }
+
+    function toggleOption(key, value) {
+      const arr = userFilters[key];
+      const idx = arr.indexOf(value);
+      if (idx > -1) arr.splice(idx, 1);
+      else arr.push(value);
+      renderQuizStep();
+    }
+
+    function prevStep() {
+      if (currentStep > 0) {
+        currentStep -= 1;
+        renderQuizStep();
+      }
+    }
+
+    function skipStep() {
+      userFilters[QUIZ_STEPS[currentStep].key] = [];
+      nextStep();
+    }
+
+    function nextStep() {
+      if (currentStep < QUIZ_STEPS.length - 1) {
+        currentStep += 1;
+        renderQuizStep();
+      } else {
+        computeAndShowResults();
+      }
+    }
+
+    function renderQuizSummary() {
+      const chips = [];
+      Object.values(userFilters).forEach((vals) => {
+        vals.forEach((v) => {
+          chips.push(`<span class="rounded-full border border-gold-border/40 bg-gold-muted px-2.5 py-0.5 text-gold-light/90">${v}</span>`);
+        });
+      });
+      document.getElementById('quiz-summary').innerHTML =
+        chips.length > 0 ? `<span class="text-ash/70">已选：</span>${chips.join('')}` : '';
+    }
+
+    // =========================================================
+    // 6. 智能匹配算法（旗舰片单优先 + 自动放宽条件）
+    // =========================================================
+    function getDurationBucket(mins) {
+      if (mins < 110) return '短小精悍';
+      if (mins <= 140) return '标准片长';
+      return '史诗巨作';
+    }
+
+    function scoreMovie(movie) {
+      let score = movie.isFlagship ? 3.5 : 0;
+      let activeCriteria = 0;
+      let matchedCriteria = 0;
+
+      if (userFilters.genres.length > 0) {
+        activeCriteria++;
+        const hits = movie.genres.filter((g) => userFilters.genres.includes(g)).length;
+        if (hits > 0) { matchedCriteria++; score += hits * 4; }
+      }
+      if (userFilters.regions.length > 0) {
+        activeCriteria++;
+        if (userFilters.regions.includes(movie.region)) { matchedCriteria++; score += 5; }
+      }
+      if (userFilters.eras.length > 0) {
+        activeCriteria++;
+        if (userFilters.eras.includes(movie.era)) { matchedCriteria++; score += 3; }
+      }
+      if (userFilters.moods.length > 0) {
+        activeCriteria++;
+        const hits = movie.moods.filter((m) => userFilters.moods.includes(m)).length;
+        if (hits > 0) { matchedCriteria++; score += hits * 3; }
+      }
+      if (userFilters.durations.length > 0) {
+        activeCriteria++;
+        if (userFilters.durations.includes(getDurationBucket(movie.duration))) { matchedCriteria++; score += 2.5; }
+      }
+      if (userFilters.scenes.length > 0) {
+        activeCriteria++;
+        const hits = movie.scenes.filter((s) => userFilters.scenes.includes(s)).length;
+        if (hits > 0) { matchedCriteria++; score += hits * 2; }
+      }
+
+      const isExact = activeCriteria === 0 || matchedCriteria === activeCriteria;
+      return { movie, score, isExact };
+    }
+
+    function computeAndShowResults() {
+      const scored = MOVIES.map(scoreMovie);
+      scored.sort((a, b) => (b.score - a.score) || (Math.random() - 0.5));
+
+      const exactMatches = scored.filter((item) => item.isExact);
+      if (exactMatches.length >= 1) {
+        isRelaxedMatch = false;
+        const rest = scored.filter((item) => !item.isExact);
+        currentResultsPool = [...exactMatches, ...rest].map((i) => i.movie);
+      } else {
+        isRelaxedMatch = true;
+        currentResultsPool = scored.map((i) => i.movie);
+      }
+
+      currentOffset = 0;
+      renderResults();
+      showView('view-results');
+    }
+
+    function shuffleResults() {
+      currentOffset = (currentOffset + 6) % Math.max(1, currentResultsPool.length - 5);
+      renderResults();
+    }
+
+    function renderResults() {
+      const parts = [];
+      Object.values(userFilters).forEach((arr) => {
+        if (arr.length > 0) parts.push(arr.join('/'));
+      });
+      document.getElementById('results-filter-summary').textContent =
+        parts.length > 0 ? `当前偏好：${parts.join(' · ')}` : '当前为不限条件 · 随机精选好片';
+
+      document.getElementById('relaxed-banner').classList.toggle('hidden', !isRelaxedMatch);
+
+      const slice = currentResultsPool.slice(currentOffset, currentOffset + 6);
+      const featured = slice[0] || MOVIES[0];
+      const backups = slice.slice(1, 6);
+
+      document.getElementById('featured-movie-container').innerHTML = createFeaturedCardHTML(featured);
+      document.getElementById('backup-movies-grid').innerHTML = backups.map((m) => createMovieCardHTML(m)).join('');
+
+      [featured, ...backups].forEach((m) => enqueuePosterFetch(m));
+    }
+
+    // =========================================================
+    // 7. 官方海报抓取（iTunes / Wikipedia）+ 极简胶片降级框
+    // =========================================================
+    function createFallbackPosterHTML(movie, compact = false) {
+      return `
+        <div class="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#1B1811] via-[#11100E] to-[#080809] ${compact ? 'p-3.5' : 'p-6'}">
+          <div class="sprocket-strip pointer-events-none absolute inset-y-0 left-1.5 w-2"></div>
+          <div class="sprocket-strip pointer-events-none absolute inset-y-0 right-1.5 w-2"></div>
+          <div class="pointer-events-none absolute inset-3 rounded-lg border border-gold-border/35"></div>
+
+          <div class="relative z-10 flex items-center justify-between px-3 text-[10px] tracking-[0.22em] text-gold/80">
+            <span>${movie.region}</span>
+            <span>${movie.year}</span>
+          </div>
+
+          <div class="relative z-10 px-3 text-center">
+            <div class="font-serif ${compact ? 'text-base sm:text-lg' : 'text-2xl sm:text-3xl'} font-bold leading-snug tracking-wider text-gold-light">
+              ${escapeHtml(movie.title)}
+            </div>
+            <div class="mt-2 truncate text-[11px] uppercase tracking-[0.18em] text-ivory/50">
+              ${escapeHtml(movie.originalTitle)}
+            </div>
+          </div>
+
+          <div class="relative z-10 flex items-center justify-center gap-2 px-3 text-[10px] text-ash">
+            <span>${movie.duration} MIN</span>
+            <span class="h-1 w-1 rounded-full bg-gold/60"></span>
+            <span>${movie.genres[0]}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function fetchOfficialPosterUrl(movie) {
+      if (!movie.isFlagship) return null; // 扩展编号片源直接保留胶片框，避免无效请求
+      const cacheKey = movie.id;
+      if (posterCache.has(cacheKey)) return posterCache.get(cacheKey);
+
+      try {
+        const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(movie.originalTitle)}&entity=movie&limit=3`;
+        const res = await fetch(itunesUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.results && data.results.length > 0) {
+            const match = data.results.find((r) => {
+              const rYear = r.releaseDate ? parseInt(r.releaseDate.slice(0, 4), 10) : 0;
+              return Math.abs(rYear - movie.year) <= 2;
+            }) || data.results[0];
+            if (match.artworkUrl100) {
+              const hdUrl = match.artworkUrl100.replace('100x100bb', '600x900bb');
+              posterCache.set(cacheKey, hdUrl);
+              return hdUrl;
+            }
+          }
+        }
+      } catch (_) {
+        // 静默降级至 Wikipedia
+      }
+
+      try {
+        const wikiTitle = encodeURIComponent(movie.originalTitle.replace(/ /g, '_'));
+        const wikiUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${wikiTitle}`;
+        const res = await fetch(wikiUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.thumbnail && data.thumbnail.source) {
+            posterCache.set(cacheKey, data.thumbnail.source);
+            return data.thumbnail.source;
+          }
+        }
+      } catch (_) {
+        // 静默保留胶片降级框
+      }
+
+      posterCache.set(cacheKey, null);
+      return null;
+    }
+
+    function enqueuePosterFetch(movie) {
+      if (!movie.isFlagship) return;
+      if (posterCache.has(movie.id)) {
+        const cached = posterCache.get(movie.id);
+        if (cached) applyPosterToDom(movie, cached);
+        return;
+      }
+      posterQueue.push(movie);
+      drainPosterQueue();
+    }
+
+    function drainPosterQueue() {
+      while (activePosterFetches < MAX_CONCURRENT_POSTERS && posterQueue.length > 0) {
+        const movie = posterQueue.shift();
+        activePosterFetches++;
+        fetchOfficialPosterUrl(movie)
+          .then((url) => {
+            if (url) applyPosterToDom(movie, url);
+          })
+          .finally(() => {
+            activePosterFetches--;
+            drainPosterQueue();
+          });
+      }
+    }
+
+    function applyPosterToDom(movie, url) {
+      const targets = document.querySelectorAll(`[data-poster-key="${movie.id}"]`);
+      targets.forEach((container) => {
+        const img = new Image();
+        img.src = url;
+        img.alt = movie.title;
+        img.className = 'h-full w-full object-cover opacity-0 transition-opacity duration-500';
+        img.onload = () => {
+          container.innerHTML = '';
+          container.appendChild(img);
+          requestAnimationFrame(() => img.classList.remove('opacity-0'));
+        };
+      });
+    }
+
+    // =========================================================
+    // 8. 卡片、弹窗与 7 大平台直达（严格无评分）
+    // =========================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createPlatformButtonsHTML(movieTitle, compact = false) {
+      return PLATFORMS.map(
+        (p) => `
+          <a
+            href="${p.url(movieTitle)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick="event.stopPropagation()"
+            class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-obsidian/80 ${compact ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-2 text-xs'} text-ivory/90 transition ${p.color}"
+          >
+            <span class="h-1.5 w-1.5 rounded-full ${p.dot}"></span>
+            <span>${p.name}</span>
+          </a>
+        `
+      ).join('');
+    }
+
+    function createFeaturedCardHTML(movie) {
+      return `
+        <article
+          onclick="openMovieModal('${movie.id}')"
+          class="group cursor-pointer overflow-hidden rounded-3xl border border-gold-border/60 bg-gradient-to-br from-cinemaCard via-charcoal to-obsidian shadow-2xl shadow-black/70 transition duration-300 hover:border-gold"
+        >
+          <div class="grid grid-cols-1 md:grid-cols-12">
+            <div class="relative aspect-[3/4] w-full overflow-hidden md:col-span-4 md:aspect-auto md:min-h-[380px]">
+              <div data-poster-key="${movie.id}" class="h-full w-full">
+                ${createFallbackPosterHTML(movie, false)}
+              </div>
+              <div class="absolute left-3 top-3 rounded-full border border-gold/60 bg-obsidian/85 px-3 py-1 text-[11px] font-medium tracking-widest text-gold-light backdrop-blur">
+                今夜主推
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-between p-6 sm:p-8 md:col-span-8">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-gold/90">
+                  <span>${movie.year}</span>
+                  <span>·</span>
+                  <span>${movie.region}</span>
+                  <span>·</span>
+                  <span>${movie.duration} 分钟</span>
+                  <span>·</span>
+                  <span>${movie.era}</span>
+                </div>
+
+                <h3 class="mt-2.5 font-serif text-3xl font-bold text-ivory transition group-hover:text-gold-light sm:text-4xl">
+                  ${escapeHtml(movie.title)}
+                </h3>
+                <p class="mt-1 text-xs uppercase tracking-[0.18em] text-ash">${escapeHtml(movie.originalTitle)}</p>
+
+                <p class="mt-5 text-sm leading-relaxed text-ivory/90 sm:text-base">
+                  “${escapeHtml(movie.tagline)}”
+                </p>
+
+                <div class="mt-5 flex flex-wrap gap-2">
+                  ${movie.genres.map((g) => `<span class="rounded-full border border-gold-border/40 bg-gold-muted px-3 py-1 text-xs text-gold-light">${g}</span>`).join('')}
+                  ${movie.moods.map((m) => `<span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-ash">${m}</span>`).join('')}
+                </div>
+              </div>
+
+              <div class="mt-7 border-t border-white/10 pt-5">
+                <div class="mb-2.5 text-[11px] tracking-widest text-ash">一键前往正版平台搜索观看</div>
+                <div class="flex flex-wrap gap-2">
+                  ${createPlatformButtonsHTML(movie.title, true)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function createMovieCardHTML(movie) {
+      return `
+        <article
+          onclick="openMovieModal('${movie.id}')"
+          class="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-cinemaCard transition duration-300 hover:-translate-y-1 hover:border-gold-border"
+        >
+          <div class="relative aspect-[3/4] w-full overflow-hidden">
+            <div data-poster-key="${movie.id}" class="h-full w-full transition duration-500 group-hover:scale-105">
+              ${createFallbackPosterHTML(movie, true)}
+            </div>
+            <div class="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] text-ivory/90 backdrop-blur">
+              ${movie.duration} 分钟
+            </div>
+          </div>
+
+          <div class="flex flex-1 flex-col justify-between p-4">
+            <div>
+              <div class="flex items-center justify-between text-[11px] text-gold/80">
+                <span>${movie.region}</span>
+                <span>${movie.year}</span>
+              </div>
+              <h4 class="mt-1 line-clamp-1 font-serif text-base font-semibold text-ivory transition group-hover:text-gold-light">
+                ${escapeHtml(movie.title)}
+              </h4>
+              <p class="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ash">
+                ${escapeHtml(movie.tagline)}
+              </p>
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-1.5 pt-2">
+              ${movie.genres.slice(0, 3).map((g) => `<span class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-ivory/80">${g}</span>`).join('')}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function openMovieModal(movieId) {
+      const movie = MOVIES.find((m) => m.id === movieId);
+      if (!movie) return;
+
+      document.getElementById('modal-content').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-12">
+          <div class="relative aspect-[3/4] w-full overflow-hidden md:col-span-5 md:aspect-auto md:min-h-[420px]">
+            <div data-poster-key="${movie.id}" class="h-full w-full">
+              ${createFallbackPosterHTML(movie, false)}
+            </div>
+          </div>
+
+          <div class="flex flex-col justify-between p-6 sm:p-7 md:col-span-7">
+            <div>
+              <div class="text-xs tracking-widest text-gold">
+                ${movie.year} · ${movie.region} · ${movie.duration} 分钟
+              </div>
+              <h3 class="mt-2 font-serif text-2xl font-bold text-ivory sm:text-3xl">${escapeHtml(movie.title)}</h3>
+              <p class="mt-1 text-xs uppercase tracking-[0.15em] text-ash">${escapeHtml(movie.originalTitle)}</p>
+
+              <p class="mt-5 rounded-2xl border border-white/5 bg-obsidian/60 p-4 text-sm leading-relaxed text-ivory/90">
+                “${escapeHtml(movie.tagline)}”
+              </p>
+
+              <div class="mt-5 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="mr-1 text-ash">类型：</span>
+                  ${movie.genres.map((g) => `<span class="rounded-full border border-gold-border/40 bg-gold-muted px-2.5 py-0.5 text-gold-light">${g}</span>`).join('')}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="mr-1 text-ash">情绪：</span>
+                  ${movie.moods.map((m) => `<span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-ivory/85">${m}</span>`).join('')}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="mr-1 text-ash">场景：</span>
+                  ${movie.scenes.map((s) => `<span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-ash">${s}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-7 border-t border-white/10 pt-5">
+              <div class="mb-3 text-xs tracking-widest text-gold-light">7 大主流平台一键搜索直达</div>
+              <div class="flex flex-wrap gap-2">
+                ${createPlatformButtonsHTML(movie.title, false)}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('movie-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      enqueuePosterFetch(movie);
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('movie-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleModalBackdrop(e) {
+      if (e.target.id === 'movie-modal') closeModal();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // =========================================================
+    // 9. 扩展片库检索、筛选与分页渲染
+    // =========================================================
+    function onCatalogFilterChange() {
+      catalogPage = 1;
+      renderCatalog();
+    }
+
+    function goToCatalogPage(page) {
+      const totalPages = Math.max(1, Math.ceil(catalogFilteredCache.length / CATALOG_PAGE_SIZE));
+      catalogPage = Math.min(Math.max(1, page), totalPages);
+      renderCatalog();
+      document.getElementById('view-catalog').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderCatalog() {
+      const query = (document.getElementById('catalog-search')?.value || '').trim().toLowerCase();
+      const region = document.getElementById('catalog-region')?.value || '';
+      const genre = document.getElementById('catalog-genre')?.value || '';
+      const durationBucket = document.getElementById('catalog-duration')?.value || '';
+
+      catalogFilteredCache = MOVIES.filter((m) => {
+        if (region && m.region !== region) return false;
+        if (genre && !m.genres.includes(genre)) return false;
+        if (durationBucket && getDurationBucket(m.duration) !== durationBucket) return false;
+        if (query) {
+          const hay = [m.title, m.originalTitle, m.region, ...m.genres, ...m.moods, m.tagline].join(' ').toLowerCase();
+          return hay.includes(query);
+        }
+        return true;
+      });
+
+      const total = catalogFilteredCache.length;
+      const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
+      if (catalogPage > totalPages) catalogPage = totalPages;
+
+      const startIdx = (catalogPage - 1) * CATALOG_PAGE_SIZE;
+      const pageItems = catalogFilteredCache.slice(startIdx, startIdx + CATALOG_PAGE_SIZE);
+
+      document.getElementById('catalog-count').textContent =
+        `匹配 ${total.toLocaleString('en-US')} / ${TOTAL_FORMATTED} 部电影`;
+      document.getElementById('catalog-page-info').textContent =
+        `第 ${catalogPage} / ${totalPages} 页（每页 ${CATALOG_PAGE_SIZE} 部）`;
+
+      document.getElementById('catalog-grid').innerHTML =
+        pageItems.length > 0
+          ? pageItems.map((m) => createMovieCardHTML(m)).join('')
+          : `<div class="col-span-full rounded-2xl border border-white/10 bg-charcoal py-14 text-center text-sm text-ash">没有找到符合条件的影片，换个关键词试试。</div>`;
+
+      pageItems.forEach((m) => enqueuePosterFetch(m));
+
+      // 渲染分页按钮
+      const paginationEl = document.getElementById('catalog-pagination');
+      if (totalPages <= 1) {
+        paginationEl.innerHTML = '';
+        return;
+      }
+
+      const buttons = [];
+      buttons.push(`
+        <button onclick="goToCatalogPage(${catalogPage - 1})" ${catalogPage === 1 ? 'disabled' : ''} class="rounded-lg border border-white/10 bg-charcoal px-3 py-1.5 text-xs text-ivory disabled:opacity-40 hover:border-gold-border">
+          上一页
+        </button>
+      `);
+
+      const windowStart = Math.max(1, catalogPage - 2);
+      const windowEnd = Math.min(totalPages, catalogPage + 2);
+      for (let p = windowStart; p <= windowEnd; p++) {
+        buttons.push(`
+          <button onclick="goToCatalogPage(${p})" class="rounded-lg border px-3 py-1.5 text-xs transition ${
+            p === catalogPage
+              ? 'border-gold bg-gold-muted font-semibold text-gold-light'
+              : 'border-white/10 bg-charcoal text-ash hover:border-gold-border hover:text-ivory'
+          }">
+            ${p}
+          </button>
+        `);
+      }
+
+      buttons.push(`
+        <button onclick="goToCatalogPage(${catalogPage + 1})" ${catalogPage === totalPages ? 'disabled' : ''} class="rounded-lg border border-white/10 bg-charcoal px-3 py-1.5 text-xs text-ivory disabled:opacity-40 hover:border-gold-border">
+          下一页
+        </button>
+      `);
+
+      paginationEl.innerHTML = buttons.join('');
+    }
+  </script>
+</body>
+</html>
